@@ -1,0 +1,257 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global catch-all default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'gouthamivemula610@gmail.com';
+    }
+
+    function isAdmin() {
+      return isAdminEmail() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidLang(lang) {
+      return lang is string && lang in ['en', 'te', 'hi', 'kn'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'preferredQuestionLang', 'preferredAnswerLang',
+          'consentExternalAi', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'preferredQuestionLang', 'preferredAnswerLang',
+          'consentExternalAi', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        isValidLang(data.preferredQuestionLang) &&
+        isValidLang(data.preferredAnswerLang) &&
+        data.consentExternalAi is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'email', 'state', 'district', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'email', 'state', 'district', 'updatedAt']) &&
+        data.ownerUid is string && data.ownerUid == userId && data.ownerUid == request.auth.uid && data.ownerUid.size() <= 128 &&
+        data.email is string && data.email.size() <= 200 &&
+        data.state is string && data.state.size() <= 80 &&
+        data.district is string && data.district.size() <= 80 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'title', 'questionLang', 'answerLang', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'title', 'questionLang', 'answerLang', 'status', 'createdAt', 'updatedAt']) &&
+        data.ownerUid is string && data.ownerUid == userId && data.ownerUid == request.auth.uid && data.ownerUid.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        isValidLang(data.questionLang) &&
+        isValidLang(data.answerLang) &&
+        data.status is string && data.status in ['active', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversationMessage(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'role', 'content', 'questionLang', 'answerLang', 'sourceRefs', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'role', 'content', 'questionLang', 'answerLang', 'sourceRefs', 'createdAt']) &&
+        data.ownerUid is string && data.ownerUid == userId && data.ownerUid == request.auth.uid && data.ownerUid.size() <= 128 &&
+        data.role is string && data.role in ['user', 'assistant'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 16000 &&
+        isValidLang(data.questionLang) &&
+        isValidLang(data.answerLang) &&
+        data.sourceRefs is list && data.sourceRefs.size() <= 10 &&
+        (data.sourceRefs.size() == 0 || (data.sourceRefs[0] is string && data.sourceRefs[0].size() <= 200)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDocumentRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid', 'fileName', 'mimeType', 'fileSizeBytes', 'consentGranted',
+          'extractedSummary', 'legalTerms', 'verifiedSourceTitles', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'fileName', 'mimeType', 'fileSizeBytes', 'consentGranted',
+          'extractedSummary', 'legalTerms', 'verifiedSourceTitles', 'createdAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid == userId && data.ownerUid == request.auth.uid && data.ownerUid.size() <= 128 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240 &&
+        data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120 &&
+        data.fileSizeBytes is int && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 10485760 &&
+        data.consentGranted is bool && data.consentGranted == true &&
+        data.extractedSummary is string && data.extractedSummary.size() >= 1 && data.extractedSummary.size() <= 12000 &&
+        data.legalTerms is list && data.legalTerms.size() <= 20 &&
+        (data.legalTerms.size() == 0 || (data.legalTerms[0] is string && data.legalTerms[0].size() <= 120)) &&
+        data.verifiedSourceTitles is list && data.verifiedSourceTitles.size() <= 10 &&
+        (data.verifiedSourceTitles.size() == 0 || (data.verifiedSourceTitles[0] is string && data.verifiedSourceTitles[0].size() <= 200)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidResearchExperiment(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'datasetName', 'datasetVersion', 'modelVersion', 'totalRecords',
+          'usedRecords', 'targetColumn', 'featureColumns', 'excludedLeakageCols',
+          'bestModel', 'bestF1', 'metricsJson', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'datasetName', 'datasetVersion', 'modelVersion', 'totalRecords',
+          'usedRecords', 'targetColumn', 'featureColumns', 'excludedLeakageCols',
+          'bestModel', 'bestF1', 'metricsJson', 'createdAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid == request.auth.uid && data.ownerUid.size() <= 128 &&
+        data.datasetName is string && data.datasetName.size() >= 1 && data.datasetName.size() <= 200 &&
+        data.datasetVersion is string && data.datasetVersion.size() >= 1 && data.datasetVersion.size() <= 80 &&
+        data.modelVersion is string && data.modelVersion.size() >= 1 && data.modelVersion.size() <= 80 &&
+        data.totalRecords is int && data.totalRecords >= 1 && data.totalRecords <= 5000000 &&
+        data.usedRecords is int && data.usedRecords >= 1 && data.usedRecords <= data.totalRecords &&
+        data.targetColumn is string && data.targetColumn.size() >= 1 && data.targetColumn.size() <= 120 &&
+        data.featureColumns is list && data.featureColumns.size() >= 1 && data.featureColumns.size() <= 50 &&
+        (data.featureColumns[0] is string && data.featureColumns[0].size() <= 120) &&
+        data.excludedLeakageCols is list && data.excludedLeakageCols.size() <= 50 &&
+        (data.excludedLeakageCols.size() == 0 || (data.excludedLeakageCols[0] is string && data.excludedLeakageCols[0].size() <= 120)) &&
+        data.bestModel is string && data.bestModel.size() >= 1 && data.bestModel.size() <= 80 &&
+        (data.bestF1 is float || data.bestF1 is int) && data.bestF1 >= 0 && data.bestF1 <= 1 &&
+        data.metricsJson is string && data.metricsJson.size() >= 2 && data.metricsJson.size() <= 30000 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Connection Check Document ---
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+    }
+
+    // --- Admin Registry ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Users & Split PII ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'preferredQuestionLang', 'preferredAnswerLang', 'consentExternalAi', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isAdmin());
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(docId) && docId == 'contact' &&
+          isVerifiedUser() && isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && docId == 'contact' &&
+          isVerifiedUser() && isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'state', 'district', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isVerifiedUser() && isOwner(userId);
+      }
+
+      match /conversations/{conversationId} {
+        allow get: if isValidId(userId) && isValidId(conversationId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(conversationId) &&
+          isVerifiedUser() && isOwner(userId) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().status == 'active' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(conversationId) &&
+          isVerifiedUser() && isOwner(userId) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (existing().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'questionLang', 'answerLang', 'updatedAt'])) ||
+            (existing().status == 'active' && incoming().status == 'archived' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(conversationId) && isVerifiedUser() && isOwner(userId);
+
+        match /messages/{messageId} {
+          allow get: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isOwner(userId);
+          allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+          allow create: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) &&
+            isVerifiedUser() && isOwner(userId) &&
+            isValidConversationMessage(incoming(), userId) &&
+            incoming().createdAt == request.time &&
+            exists(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId)) &&
+            get(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId)).data.ownerUid == request.auth.uid &&
+            get(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId)).data.status == 'active';
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) &&
+            isVerifiedUser() && isOwner(userId);
+        }
+      }
+
+      match /documents/{documentId} {
+        allow get: if isValidId(userId) && isValidId(documentId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(documentId) &&
+          isVerifiedUser() && isOwner(userId) &&
+          isValidDocumentRecord(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(documentId) &&
+          isVerifiedUser() && isOwner(userId);
+      }
+    }
+
+    // --- Research Experiments (IMLJD Section 482 ML Runs) ---
+    match /researchExperiments/{experimentId} {
+      allow get: if isValidId(experimentId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isAdminEmail());
+      allow create: if isValidId(experimentId) && isVerifiedUser() &&
+        isValidResearchExperiment(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(experimentId) && isVerifiedUser() &&
+        (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+  }
+}

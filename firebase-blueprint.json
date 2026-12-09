@@ -1,0 +1,126 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII user preferences and external AI consent flags for the legal assistance platform.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "preferredQuestionLang": { "type": "string", "enum": ["en", "te", "hi", "kn"] },
+        "preferredAnswerLang": { "type": "string", "enum": ["en", "te", "hi", "kn"] },
+        "consentExternalAi": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "preferredQuestionLang", "preferredAnswerLang", "consentExternalAi", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII and regional location preferences for finding local NALSA/DLSA legal aid.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "state": { "type": "string", "maxLength": 80 },
+        "district": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "email", "state", "district", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Private legal Q&A conversation thread owned by a single user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "questionLang": { "type": "string", "enum": ["en", "te", "hi", "kn"] },
+        "answerLang": { "type": "string", "enum": ["en", "te", "hi", "kn"] },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "title", "questionLang", "answerLang", "status", "createdAt", "updatedAt"]
+    },
+    "ConversationMessage": {
+      "title": "ConversationMessage",
+      "description": "Individual user question or grounded legal assistant response inside a private conversation.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "questionLang": { "type": "string", "enum": ["en", "te", "hi", "kn"] },
+        "answerLang": { "type": "string", "enum": ["en", "te", "hi", "kn"] },
+        "sourceRefs": { "type": "array", "description": "Retrieved statutory source IDs (max 10)." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "role", "content", "questionLang", "answerLang", "sourceRefs", "createdAt"]
+    },
+    "DocumentRecord": {
+      "title": "DocumentRecord",
+      "description": "Private user-consented legal document analysis metadata and simple-language summary.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "mimeType": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "fileSizeBytes": { "type": "integer" },
+        "consentGranted": { "type": "boolean" },
+        "extractedSummary": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "legalTerms": { "type": "array", "description": "Identified legal terms (max 20)." },
+        "verifiedSourceTitles": { "type": "array", "description": "Matched statutory sources (max 10)." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "fileName", "mimeType", "fileSizeBytes", "consentGranted", "extractedSummary", "legalTerms", "verifiedSourceTitles", "createdAt"]
+    },
+    "ResearchExperiment": {
+      "title": "ResearchExperiment",
+      "description": "Reproducible IMLJD Karnataka High Court Section 482 CrPC ML and SHAP experiment run.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "datasetName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "datasetVersion": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "modelVersion": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "totalRecords": { "type": "integer" },
+        "usedRecords": { "type": "integer" },
+        "targetColumn": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "featureColumns": { "type": "array", "description": "Selected pre-disposal feature columns (max 50)." },
+        "excludedLeakageCols": { "type": "array", "description": "Columns excluded to prevent target leakage (max 50)." },
+        "bestModel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "bestF1": { "type": "number" },
+        "metricsJson": { "type": "string", "minLength": 2, "maxLength": 30000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "datasetName", "datasetVersion", "modelVersion", "totalRecords", "usedRecords", "targetColumn", "featureColumns", "excludedLeakageCols", "bestModel", "bestF1", "metricsJson", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Non-PII user preference document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strictly isolated PII and state/district metadata readable and writable only by owner."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Private legal Q&A threads owned by userId."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ConversationMessage" },
+      "description": "Messages belonging to a user's private legal conversation."
+    },
+    "/users/{userId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/DocumentRecord" },
+      "description": "Private user-uploaded legal document extraction & plain-language summary records."
+    },
+    "/researchExperiments/{experimentId}": {
+      "schema": { "$ref": "#/entities/ResearchExperiment" },
+      "description": "IMLJD Section 482 CrPC research experiment runs persisted by authenticated researchers."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "NyayaSahaya — Explainable Legal Assistance for Women",
+  "description": "Explainable LLM-Based Legal Assistance Framework for Improving Women's Access to Justice: verified Indian legal RAG, multilingual voice Q&A (English, Telugu, Hindi, Kannada), document understanding, NALSA aid directory, and IMLJD Section 482 CrPC ML + SHAP research workbench.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
